@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>投稿 ・ Mes amis, les animeux</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;700&family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="mystyle.css">
+</head>
+<body>
+  <div class="site-shell">
+    <section class="top-dark">
+      <div class="container-fluid px-4 px-lg-5 pt-4">
+        <div class="brand-title">Mes amis, les animeux.</div>
+        <nav class="navbar navbar-expand-lg navbar-dark mt-3">
+          <div class="container justify-content-center">
+            <div class="collapse navbar-collapse justify-content-center show">
+              <ul class="navbar-nav gap-lg-4 text-center">
+                <li class="nav-item"><a class="nav-link" href="index.html">Home</a></li>
+                <li class="nav-item"><a class="nav-link" href="animeux.html">動物的世界</a></li>
+                <li class="nav-item"><a class="nav-link" href="story.html">我們眼中的動物</a></li>
+                <li class="nav-item"><a class="nav-link active" href="authories.html">投稿</a></li>
+              </ul>
+              <div id="nav-auth"></div>
+            </div>
+          </div>
+        </nav>
+      </div>
+      <div class="page-hero">
+        <h1>發布貼文</h1>
+        <p>選擇你的文章類型，分享你眼中的動物世界或牠們的知識故事。</p>
+      </div>
+    </section>
+
+    <section class="section-light">
+
+      <!-- 未登入 -->
+      <div id="login-prompt" class="content-box text-center" style="display:none;max-width:520px;margin:0 auto;">
+        <div style="font-size:2.5rem;margin-bottom:16px">✦</div>
+        <h3 class="mb-2">請先登入</h3>
+        <p class="text-muted mb-4">登入後才能發布你的文章。</p>
+        <a href="login.html?next=authories.html" class="btn btn-dark-custom">前往登入 / 註冊</a>
+      </div>
+
+      <!-- 發文表單 -->
+      <div id="post-form" class="content-box" style="display:none;max-width:700px;margin:0 auto;">
+
+        <!-- ① 版面選擇 -->
+        <div class="mb-4">
+          <label class="form-label fw-bold">發布到哪個版面？</label>
+          <div class="cat-picker">
+            <label class="cat-option selected" id="cat-story">
+              <input type="radio" name="category" value="story" checked onchange="updateCatUI()">
+              <div class="cat-card">
+                <div class="cat-icon">🐦</div>
+                <div class="cat-label">我們眼中的動物</div>
+                <div class="cat-desc">生活中與動物相遇的小故事、觀察與感受</div>
+              </div>
+            </label>
+            <label class="cat-option" id="cat-animal">
+              <input type="radio" name="category" value="animal" onchange="updateCatUI()">
+              <div class="cat-card">
+                <div class="cat-icon">🦁</div>
+                <div class="cat-label">動物的世界</div>
+                <div class="cat-desc">物種知識、棲地、習性與保育等較深入的介紹</div>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <!-- ② 標題 -->
+        <div class="mb-3">
+          <label class="form-label fw-bold">文章標題 <span class="text-danger">*</span></label>
+          <input type="text" class="form-control" id="post-title" placeholder="為你的文章取一個標題">
+        </div>
+
+        <!-- ③ 動物名稱 -->
+        <div class="mb-3">
+          <label class="form-label fw-bold">動物名稱</label>
+          <input type="text" class="form-control" id="post-animal" placeholder="例如：紅嘴黑鵯、虎斑貓">
+        </div>
+
+        <!-- ④ 音訊（動物聲音 / 環境音） -->
+        <div class="mb-3">
+          <label class="form-label fw-bold">
+            🔊 動物聲音 ／ 環境音
+            <span class="text-muted fw-normal" style="font-size:0.82rem">（選填）</span>
+          </label>
+          <div class="audio-hint">
+            貼上 mp3 直連網址。你可以把音訊上傳到
+            <a href="https://drive.google.com" target="_blank">Google Drive</a>（設定為「知道連結的人可檢視」）
+            或任何可以產生直連 .mp3 網址的平台。
+          </div>
+          <div class="input-group mt-2">
+            <span class="input-group-text" style="background:#f6f6f6;border-radius:0">🔊</span>
+            <input type="url" class="form-control" id="post-audio-url"
+              placeholder="https://example.com/bird-sound.mp3"
+              oninput="previewAudio()">
+          </div>
+          <!-- 預覽播放器 -->
+          <div id="audio-preview" style="display:none;margin-top:12px;">
+            <audio id="audio-player" controls style="width:100%;border-radius:6px;"></audio>
+          </div>
+        </div>
+
+        <!-- ⑤ 內文 -->
+        <div class="mb-3">
+          <label class="form-label fw-bold">內文 <span class="text-danger">*</span></label>
+          <textarea class="form-control" id="post-content" rows="8"
+            placeholder="在這裡寫下你的故事或知識介紹..."></textarea>
+        </div>
+
+        <!-- ⑥ 封面圖片 -->
+        <div class="mb-3">
+          <label class="form-label fw-bold">封面圖片</label>
+          <div class="img-tabs">
+            <button type="button" class="img-tab active" id="itab-upload" onclick="switchImgTab('upload')">上傳圖片</button>
+            <button type="button" class="img-tab"        id="itab-url"    onclick="switchImgTab('url')">圖片網址</button>
+          </div>
+          <div id="img-upload-panel">
+            <input type="file" class="form-control" id="post-img-file" accept="image/*" onchange="handleImgUpload(event)">
+            <div class="text-muted mt-1" style="font-size:0.8rem">建議大小 300KB 以內</div>
+            <div id="img-preview" class="img-preview" style="display:none;"></div>
+          </div>
+          <div id="img-url-panel" style="display:none;">
+            <input type="url" class="form-control" id="post-img-url" placeholder="https://example.com/photo.jpg">
+          </div>
+        </div>
+
+        <div class="alert alert-danger  d-none mb-3" id="post-error"></div>
+        <div class="alert alert-success d-none mb-3" id="post-success"></div>
+
+        <div class="d-flex gap-2 justify-content-end">
+          <button type="button" class="btn btn-outline-secondary" onclick="resetForm()">重置</button>
+          <button type="button" class="btn btn-dark-custom px-4" id="submit-btn" onclick="handleSubmit()">發布文章</button>
+        </div>
+      </div>
+
+    </section>
+  </div>
+  <script src="app.js"></script>
+  <script>
+    initNavAuth();
+    onAuthReady(me => {
+      document.getElementById(me ? 'post-form' : 'login-prompt').style.display = '';
+    });
+
+    let imgBase64 = '';
+
+    function updateCatUI() {
+      document.querySelectorAll('.cat-option').forEach(el => {
+        el.classList.toggle('selected', el.querySelector('input').checked);
+      });
+    }
+
+    function previewAudio() {
+      const url     = document.getElementById('post-audio-url').value.trim();
+      const preview = document.getElementById('audio-preview');
+      const player  = document.getElementById('audio-player');
+      if (url) {
+        player.src = url;
+        preview.style.display = '';
+      } else {
+        preview.style.display = 'none';
+        player.src = '';
+      }
+    }
+
+    function switchImgTab(tab) {
+      document.getElementById('itab-upload').classList.toggle('active', tab === 'upload');
+      document.getElementById('itab-url').classList.toggle('active', tab === 'url');
+      document.getElementById('img-upload-panel').style.display = tab === 'upload' ? '' : 'none';
+      document.getElementById('img-url-panel').style.display    = tab === 'url'    ? '' : 'none';
+      imgBase64 = '';
+      document.getElementById('img-preview').style.display = 'none';
+    }
+
+    function handleImgUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (file.size > 400 * 1024) {
+        alert('圖片大小請控制在 400KB 以內，建議先壓縮後再上傳。');
+        e.target.value = ''; return;
+      }
+      const reader = new FileReader();
+      reader.onload = ev => {
+        imgBase64 = ev.target.result;
+        const prev = document.getElementById('img-preview');
+        prev.style.display = '';
+        prev.innerHTML = `<img src="${imgBase64}" alt="預覽">`;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function getImageUrl() {
+      const isUrl = document.getElementById('itab-url').classList.contains('active');
+      return isUrl ? document.getElementById('post-img-url').value.trim() : imgBase64;
+    }
+
+    async function handleSubmit() {
+      const errEl  = document.getElementById('post-error');
+      const okEl   = document.getElementById('post-success');
+      const btn    = document.getElementById('submit-btn');
+      errEl.classList.add('d-none');
+      okEl.classList.add('d-none');
+      btn.textContent = '發布中…'; btn.disabled = true;
+
+      const category = document.querySelector('input[name="category"]:checked').value;
+      const title    = document.getElementById('post-title').value.trim();
+      const animal   = document.getElementById('post-animal').value.trim();
+      const content  = document.getElementById('post-content').value.trim();
+      const imageUrl = getImageUrl();
+      const audioUrl = document.getElementById('post-audio-url').value.trim();
+
+      const result = await createPost({ title, animalName: animal, content, imageUrl, audioUrl, category });
+      if (result.success) {
+        okEl.textContent = '文章發布成功！即將跳轉…';
+        okEl.classList.remove('d-none');
+        setTimeout(() => location.href = category === 'story' ? 'story.html' : 'animeux.html', 1400);
+      } else {
+        errEl.textContent = result.error;
+        errEl.classList.remove('d-none');
+        btn.textContent = '發布文章'; btn.disabled = false;
+      }
+    }
+
+    function resetForm() {
+      ['post-title','post-animal','post-content','post-img-url','post-audio-url'].forEach(id => {
+        document.getElementById(id).value = '';
+      });
+      document.getElementById('post-img-file').value = '';
+      document.getElementById('img-preview').style.display = 'none';
+      document.getElementById('audio-preview').style.display = 'none';
+      imgBase64 = '';
+      document.querySelector('input[name="category"][value="story"]').checked = true;
+      updateCatUI();
+    }
+  </script>
+</body>
+</html>

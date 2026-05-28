@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>我們眼中的動物 ・ Mes amis, les animeux</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;700&family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="mystyle.css">
+  <script src="https://unpkg.com/globe.gl"></script>
+</head>
+<body>
+  <div class="site-shell">
+    <section class="top-dark" style="padding-bottom:0">
+      <div class="container-fluid px-4 px-lg-5 pt-4">
+        <div class="brand-title">Mes amis, les animeux.</div>
+        <nav class="navbar navbar-expand-lg navbar-dark mt-3">
+          <div class="container justify-content-center">
+            <div class="collapse navbar-collapse justify-content-center show">
+              <ul class="navbar-nav gap-lg-4 text-center">
+                <li class="nav-item"><a class="nav-link" href="index.html">Home</a></li>
+                <li class="nav-item"><a class="nav-link" href="animeux.html">動物的世界</a></li>
+                <li class="nav-item"><a class="nav-link active" href="story.html">我們眼中的動物</a></li>
+                <li class="nav-item"><a class="nav-link" href="authories.html">投稿</a></li>
+              </ul>
+              <div id="nav-auth"></div>
+            </div>
+          </div>
+        </nav>
+      </div>
+    </section>
+
+    <section class="globe-section">
+      <div class="globe-header">
+        <h2 class="globe-title">來自世界各地的動物故事</h2>
+        <p class="globe-sub">小動物們生活在地球上的每個角落，點擊光點，讀一讀他們的故事。</p>
+      </div>
+      <div id="globe-container">
+        <p class="globe-loading" id="globe-loading">地球儀載入中…</p>
+      </div>
+    </section>
+
+    <section class="section-light">
+      <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="mb-0 section-heading" style="margin-bottom:0!important">最新故事</h2>
+        <div class="d-flex align-items-center gap-2">
+          <a href="authories.html" class="btn btn-sm btn-dark-custom" style="font-size:0.8rem;padding:5px 14px;">+ 發表故事</a>
+          <button id="reset-demo-btn" class="btn btn-outline-danger btn-sm" onclick="resetDemoData()" style="display:none">重置 Demo</button>
+          <button class="btn btn-outline-dark btn-sm" onclick="scrollStories(-320)">←</button>
+          <button class="btn btn-outline-dark btn-sm" onclick="scrollStories(320)">→</button>
+        </div>
+      </div>
+
+      <div class="stories-wrapper" id="storiesWrapper">
+        <div class="text-muted" style="padding:20px 0">載入中…</div>
+      </div>
+
+      <h2 class="section-heading mt-5 mb-3">所有故事</h2>
+      <div id="story-search"></div>
+<div class="social-grid" id="all-stories">
+        <p class="empty-msg">載入中…</p>
+      </div>
+    </section>
+  </div>
+  <script src="app.js"></script>
+  <script>
+    initNavAuth();
+
+    onAuthReady(async () => {
+      const posts  = await getPosts('story');
+      const me     = getCurrentUser();
+      const recent = posts.slice(0, 6);
+      const wrapper = document.getElementById('storiesWrapper');
+
+      if (recent.length === 0) {
+        wrapper.innerHTML = '<p class="text-muted">還沒有任何故事，成為第一個分享的人！</p>';
+      } else {
+        wrapper.innerHTML = recent.map(post => {
+          const bookmarked = me && (post.bookmarkedBy || []).includes(me.id);
+          const canDelete  = me && (me.id === post.authorId || me.role === 'admin');
+          return `
+            <div class="story-item" id="scroll-${post.id}">
+              <div class="card h-100 story-card">
+                <a href="post.html?id=${post.id}" style="display:block;text-decoration:none;color:inherit">
+                  ${post.imageUrl
+                    ? `<img src="${post.imageUrl}" class="card-img-top story-img" alt="${post.title}" onerror="this.style.display='none'; this.parentElement.insertAdjacentHTML('afterbegin','<div class=&quot;card-img-top story-img missing-image d-flex align-items-center justify-content-center&quot;>圖片預留 PNG</div>')">`
+                    : `<div class="card-img-top story-img" style="background:#e8e8e8;display:flex;align-items:center;justify-content:center;font-size:2.5rem">🐾</div>`}
+                  <div class="card-body">
+                    <h5>${post.title}</h5>
+                    <p class="text-muted" style="font-size:0.88rem">${(post.content||'').replace(/\n/g,' ').slice(0,60)}…</p>
+                  </div>
+                </a>
+                <div class="card-footer bg-white border-0 d-flex justify-content-between align-items-center pb-3">
+                  <a href="profile.html?id=${post.authorId}" class="text-muted text-decoration-none" style="font-size:0.8rem">${post.authorName}</a>
+                  <div class="d-flex gap-1">
+                    <button class="bm-btn ${bookmarked ? 'bm-active' : ''}"
+                      onclick="handleBookmark('${post.id}', this)">
+                      ${bookmarked ? '★' : '☆'}
+                    </button>
+                    ${canDelete ? `<button class="del-btn" onclick="handleDeleteScroll('${post.id}')">✕</button>` : ''}
+                  </div>
+                </div>
+              </div>
+            </div>`;
+        }).join('');
+      }
+
+      if (me && me.role === 'admin') document.getElementById('reset-demo-btn').style.display = '';
+      const render = list => renderSocialCards(list, document.getElementById('all-stories'), '還沒有任何故事，快來分享你的第一篇！');
+      renderSearchBox('story-search', posts, render);
+      render(posts);
+
+      // 3D globe — 同一城市的故事聚合成一個點
+      const locMap = {};
+      posts.filter(p => p.location).forEach(p => {
+        const key = p.location.lat + ',' + p.location.lng;
+        if (!locMap[key]) locMap[key] = { lat: p.location.lat, lng: p.location.lng, city: p.location.city, country: p.location.country, posts: [] };
+        locMap[key].posts.push({ title: p.title, id: p.id });
+      });
+      const globePoints = Object.values(locMap);
+
+      if (globePoints.length > 0 && typeof Globe !== 'undefined') {
+        const container = document.getElementById('globe-container');
+        const loadingEl = document.getElementById('globe-loading');
+        if (loadingEl) loadingEl.remove();
+        const gw = container.clientWidth || 860;
+        const gh = Math.min(gw * 0.56, 480);
+        const myGlobe = Globe()
+          .width(gw)
+          .height(gh)
+          .globeImageUrl('https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg')
+          .backgroundImageUrl('https://unpkg.com/three-globe/example/img/night-sky.png')
+          .pointsData(globePoints)
+          .pointLat(d => d.lat)
+          .pointLng(d => d.lng)
+          .pointColor(() => '#ff7eb3')
+          .pointAltitude(0.015)
+          .pointRadius(0.38)
+          .pointLabel(d => {
+            const list = d.posts.map(p => '• ' + p.title).join('<br>');
+            return '<div style="background:rgba(0,0,0,0.82);padding:8px 13px;border-radius:9px;color:#fff;font-size:12px;max-width:220px;line-height:1.7;font-family:sans-serif"><b style="color:#ffb3d1">' + d.city + ', ' + d.country + '</b><br>' + list + '</div>';
+          })
+          .onPointClick((d, event) => {
+            if (d.posts.length === 1) {
+              location.href = 'post.html?id=' + d.posts[0].id;
+            } else {
+              showGlobePopup(d, event, container);
+            }
+          })
+          (container);
+        myGlobe.controls().autoRotate = true;
+        myGlobe.controls().autoRotateSpeed = 0.45;
+        myGlobe.pointOfView({ lat: 25, lng: 118, altitude: 2.3 }, 0);
+        myGlobe.onGlobeClick(() => {
+          const pop = document.getElementById('globe-popup');
+          if (pop) pop.style.display = 'none';
+        });
+        myGlobe.onPointHover(() => myGlobe.controls().autoRotate = false);
+        document.getElementById('globe-container').addEventListener('mouseleave', () => myGlobe.controls().autoRotate = true);
+      }
+
+      function showGlobePopup(d, event, container) {
+        let popup = document.getElementById('globe-popup');
+        if (!popup) {
+          popup = document.createElement('div');
+          popup.id = 'globe-popup';
+          popup.className = 'globe-popup';
+          container.appendChild(popup);
+        }
+        popup.innerHTML =
+          '<button class="globe-popup-close" onclick="this.parentElement.style.display=\'none\'">✕</button>' +
+          '<div class="globe-popup-city">' + d.city + ' · ' + d.country + '</div>' +
+          d.posts.map(p => '<a href="post.html?id=' + p.id + '" class="globe-popup-item">' + p.title + '</a>').join('');
+        const cr = container.getBoundingClientRect();
+        let left = event.clientX - cr.left + 14;
+        let top  = event.clientY - cr.top  - 14;
+        if (left + 252 > cr.width)  left = cr.width - 258;
+        if (top  < 0)               top  = 0;
+        if (top  + 240 > cr.height) top  = cr.height - 246;
+        popup.style.cssText = 'display:block;left:' + left + 'px;top:' + top + 'px';
+      }
+    });
+
+    function scrollStories(amount) {
+      document.getElementById('storiesWrapper').scrollBy({ left: amount, behavior: 'smooth' });
+    }
+
+    async function handleDeleteScroll(postId) {
+      if (!confirm('確定要刪除這篇文章嗎？')) return;
+      const result = await deletePost(postId);
+      if (result.success) {
+        ['scroll-', 'card-'].forEach(prefix => {
+          const el = document.getElementById(prefix + postId);
+          if (el) { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }
+        });
+      } else { alert(result.error); }
+    }
+  </script>
+</body>
+</html>

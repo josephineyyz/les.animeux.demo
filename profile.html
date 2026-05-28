@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>用戶主頁 ・ Mes amis, les animeux</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;700&family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="mystyle.css">
+</head>
+<body>
+  <div class="site-shell">
+    <section class="top-dark">
+      <div class="container-fluid px-4 px-lg-5 pt-4">
+        <div class="brand-title">Mes amis, les animeux.</div>
+        <nav class="navbar navbar-expand-lg navbar-dark mt-3">
+          <div class="container justify-content-center">
+            <div class="collapse navbar-collapse justify-content-center show">
+              <ul class="navbar-nav gap-lg-4 text-center">
+                <li class="nav-item"><a class="nav-link" href="index.html">Home</a></li>
+                <li class="nav-item"><a class="nav-link" href="animeux.html">動物的世界</a></li>
+                <li class="nav-item"><a class="nav-link" href="story.html">我們眼中的動物</a></li>
+                <li class="nav-item"><a class="nav-link" href="authories.html">投稿</a></li>
+              </ul>
+              <div id="nav-auth"></div>
+            </div>
+          </div>
+        </nav>
+      </div>
+      <div id="profile-hero" class="profile-hero">
+        <div class="ph-inner"><div class="ph-name" style="color:rgba(255,255,255,.5)">載入中…</div></div>
+      </div>
+    </section>
+
+    <section class="section-light" id="profile-section">
+      <div class="profile-tabs" id="profile-tabs"></div>
+      <div id="panel-posts"     class="post-grid mt-4"></div>
+      <div id="panel-bookmarks" class="post-grid mt-4" style="display:none;"></div>
+      <div id="panel-admin"     class="mt-4"           style="display:none;"></div>
+    </section>
+  </div>
+
+  <div class="modal-overlay" id="bio-modal" style="display:none;" onclick="closeBioModal(event)">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <h3 class="mb-3">編輯個人簡介</h3>
+      <div class="mb-3">
+        <label class="form-label">使用者名稱</label>
+        <input type="text" class="form-control" id="edit-username">
+      </div>
+      <div class="mb-3">
+        <label class="form-label">個人簡介</label>
+        <textarea class="form-control" id="edit-bio" rows="3" placeholder="簡單介紹一下自己..."></textarea>
+      </div>
+      <div class="d-flex gap-2 justify-content-end">
+        <button class="btn btn-outline-secondary" onclick="closeBioModal()">取消</button>
+        <button class="btn btn-dark-custom" onclick="saveProfile()">儲存</button>
+      </div>
+    </div>
+  </div>
+  <script src="app.js"></script>
+  <script>
+    initNavAuth();
+
+    const params   = new URLSearchParams(location.search);
+    const targetId = params.get('id');
+    let profileUser = null;
+
+    onAuthReady(async me => {
+      if (targetId) {
+        profileUser = await getUserById(targetId);
+      } else {
+        if (!me) { location.href = 'login.html?next=' + encodeURIComponent(location.href); return; }
+        profileUser = me;
+      }
+      if (!profileUser) {
+        document.getElementById('profile-hero').innerHTML = '<div class="ph-inner"><div class="ph-name" style="color:#fff">找不到此用戶</div></div>';
+        return;
+      }
+      await renderProfile(me);
+    });
+
+    async function renderProfile(me) {
+      const isOwn   = me && me.id === profileUser.id;
+      const isAdmin = me && me.role === 'admin';
+      const initials = (profileUser.username || '?').slice(0,2).toUpperCase();
+
+      // Fetch data in parallel
+      const [userPosts, userBookmarks] = await Promise.all([
+        getPostsByUser(profileUser.id),
+        isOwn ? getBookmarkedPosts(profileUser.id) : Promise.resolve([])
+      ]);
+
+      // Hero
+      document.getElementById('profile-hero').innerHTML = `
+        <div class="ph-inner">
+          <div class="ph-avatar">${initials}</div>
+          <div class="ph-info">
+            <div class="ph-name">
+              ${profileUser.username}
+              ${profileUser.role === 'admin' ? '<span class="admin-badge" style="vertical-align:middle;margin-left:8px">管理員</span>' : ''}
+            </div>
+            <div class="ph-bio">${profileUser.bio || '這個人還沒有留下任何簡介。'}</div>
+            <div class="ph-stats">
+              <span>${userPosts.length} 篇文章</span>
+              ${isOwn ? `<span>${userBookmarks.length} 篇收藏</span>` : ''}
+            </div>
+            ${isOwn ? `<button class="btn btn-sm mt-3" style="border:1px solid rgba(255,255,255,0.35);color:rgba(255,255,255,0.8);font-size:0.82rem;padding:4px 14px;" onclick="openBioModal()">編輯簡介</button>` : ''}
+          </div>
+        </div>`;
+
+      // Tabs
+      const tabsEl = document.getElementById('profile-tabs');
+      let tabsHTML = `<button class="ptab active" id="ptab-posts" onclick="switchPTab('posts')">發布的文章</button>`;
+      if (isOwn) tabsHTML += `<button class="ptab" id="ptab-bookmarks" onclick="switchPTab('bookmarks')">★ 收藏的文章</button>`;
+      if (isAdmin) {
+        const pendingCount = (await getPosts()).filter ? 0 : 0; // calculated below
+        const allForAdmin = store.posts.filter(p => p.status === 'pending').length;
+        tabsHTML += `<button class="ptab" id="ptab-admin" onclick="switchPTab('admin')">管理後台${allForAdmin > 0 ? ` <span style="background:#f76707;color:#fff;font-size:.65rem;padding:1px 6px;border-radius:999px;margin-left:4px">${allForAdmin}</span>` : ''}</button>`;
+      }
+      tabsEl.innerHTML = tabsHTML;
+
+      // Panels
+      renderPostCards(userPosts, document.getElementById('panel-posts'), '這位用戶還沒有發布任何文章。');
+      if (isOwn) renderPostCards(userBookmarks, document.getElementById('panel-bookmarks'), '你還沒有收藏任何文章。');
+
+      if (isAdmin) {
+        const allPosts   = store.posts.slice().sort((a,b) => new Date(b.date) - new Date(a.date));
+        const pending    = allPosts.filter(p => p.status === 'pending');
+        const published  = allPosts.filter(p => p.status !== 'pending');
+        const adminEl    = document.getElementById('panel-admin');
+
+        adminEl.innerHTML = `
+          <!-- 公告管理 -->
+          <div class="content-box mb-4">
+            <h3 class="section-heading" style="font-size:1.3rem;margin-bottom:14px">📢 全站公告</h3>
+            <p class="text-muted" style="font-size:0.85rem;margin-bottom:12px">設定後所有頁面頂端都會顯示公告橫幅，留空則清除。</p>
+            <div class="d-flex gap-2">
+              <input id="ann-input" class="form-control" style="font-size:.9rem" value="${esc(store.announcement || '')}" placeholder="輸入公告內容…">
+              <button class="btn btn-dark-custom btn-sm" style="white-space:nowrap" onclick="handleSetAnnouncement()">發布</button>
+              <button class="btn btn-outline-secondary btn-sm" style="white-space:nowrap" onclick="handleClearAnnouncement()">清除</button>
+            </div>
+          </div>
+
+          <!-- 待審核 -->
+          <div class="content-box mb-4" id="pending-section" style="${pending.length === 0 ? 'display:none' : ''}">
+            <h3 class="section-heading" style="font-size:1.3rem;margin-bottom:14px">⏳ 待審核文章 <span style="font-size:.9rem;color:#f76707;font-weight:400">(${pending.length} 篇)</span></h3>
+            <div id="pending-list">${renderPendingList(pending)}</div>
+          </div>
+
+          <!-- 所有已發布文章 -->
+          <div class="content-box mb-4">
+            <h3 class="section-heading" style="font-size:1.3rem;margin-bottom:6px">所有文章 <span style="font-size:.9rem;color:#aaa;font-weight:400">(${published.length} 篇)</span></h3>
+            <button class="btn btn-outline-secondary btn-sm mb-4" onclick="resetDemoData()">重置 Demo 資料</button>
+            <div id="admin-post-grid" class="post-grid"></div>
+          </div>`;
+
+        renderPostCards(published, document.getElementById('admin-post-grid'), '目前沒有已發布文章。');
+      }
+    }
+
+    function switchPTab(tab) {
+      ['posts','bookmarks','admin'].forEach(t => {
+        const btn   = document.getElementById('ptab-' + t);
+        const panel = document.getElementById('panel-' + t);
+        if (btn)   btn.classList.toggle('active', t === tab);
+        if (panel) panel.style.display = t === tab ? '' : 'none';
+      });
+    }
+
+    function renderPendingList(posts) {
+      if (!posts || posts.length === 0) return '<p class="empty-msg">沒有待審核文章。</p>';
+      return posts.map(p => `
+        <div class="d-flex align-items-center gap-3 py-3" style="border-bottom:1px solid #eee" id="pending-row-${p.id}">
+          <div style="flex:1;min-width:0">
+            <div style="font-weight:700;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(p.title)}</div>
+            <div style="font-size:.8rem;color:#aaa;margin-top:2px">${esc(p.authorName)} ・ ${formatDate(p.date)} ・ ${p.category === 'story' ? '小故事' : '動物知識'}</div>
+          </div>
+          <div class="d-flex gap-2 flex-shrink-0">
+            <button class="btn btn-sm btn-dark-custom" onclick="handleApprove('${p.id}')">✓ 核准</button>
+            <button class="btn btn-sm btn-outline-danger" onclick="handleReject('${p.id}')">✕ 刪除</button>
+          </div>
+        </div>`).join('');
+    }
+
+    async function handleApprove(postId) {
+      const result = await approvePost(postId);
+      if (!result.success) return;
+      const row = document.getElementById('pending-row-' + postId);
+      if (row) { row.style.opacity = '0'; setTimeout(() => { row.remove(); checkPendingEmpty(); }, 300); }
+    }
+
+    async function handleReject(postId) {
+      if (!confirm('確定要刪除這篇待審核文章嗎？')) return;
+      const result = await deletePost(postId);
+      if (result.success) {
+        const row = document.getElementById('pending-row-' + postId);
+        if (row) { row.style.opacity = '0'; setTimeout(() => { row.remove(); checkPendingEmpty(); }, 300); }
+      }
+    }
+
+    function checkPendingEmpty() {
+      const list = document.getElementById('pending-list');
+      if (list && !list.querySelector('[id^="pending-row-"]')) {
+        document.getElementById('pending-section').style.display = 'none';
+      }
+    }
+
+    async function handleSetAnnouncement() {
+      const val = document.getElementById('ann-input').value;
+      await setAnnouncement(val);
+      alert(val.trim() ? '公告已發布！' : '公告已清除。');
+    }
+
+    async function handleClearAnnouncement() {
+      document.getElementById('ann-input').value = '';
+      await setAnnouncement('');
+      alert('公告已清除。');
+    }
+
+    function openBioModal() {
+      document.getElementById('edit-username').value = profileUser.username || '';
+      document.getElementById('edit-bio').value      = profileUser.bio || '';
+      document.getElementById('bio-modal').style.display = 'flex';
+    }
+
+    function closeBioModal(e) {
+      if (!e || e.target === document.getElementById('bio-modal'))
+        document.getElementById('bio-modal').style.display = 'none';
+    }
+
+    async function saveProfile() {
+      const username = document.getElementById('edit-username').value.trim();
+      const bio      = document.getElementById('edit-bio').value.trim();
+      if (!username) { alert('名稱不能為空'); return; }
+      await updateProfile({ username, bio });
+      closeBioModal();
+      location.reload();
+    }
+  </script>
+</body>
+</html>
